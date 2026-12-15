@@ -151,7 +151,7 @@ function renderGame() {
   const asksInChain = state.chain.length > 1 ? `<span class="step-note">Lượt ${state.chainIndex + 1}/${state.chain.length}</span>` : '';
   root.innerHTML = `<main class="game-page ${state.lastOutcome === 'do' ? 'shake' : ''}">
     <header class="game-header"><button class="mini-brand" type="button" data-action="home" aria-label="Về màn hình tạo nhân vật">🍊</button><div class="level-tag">TẦNG ${state.tier}<small>${['Khởi động','Ấm dần','Rộn ràng','Đông vui','Cả bàn vào cuộc'][state.tier - 1]}</small></div><div class="header-actions"><span class="network-status ${state.online ? 'is-online' : ''}" title="${state.online ? 'Đã kết nối máy chủ' : 'Đang dùng câu hỏi dự phòng'}"><i></i>${state.online ? 'Đã kết nối' : 'Chơi ngoại tuyến'}</span><button class="sound-toggle compact" type="button" data-action="sound" aria-label="Bật/tắt âm thanh">${state.audioOn ? '♪' : '♪̸'}</button></div></header>
-    <section class="hud"><div class="heart-panel"><span class="hud-label">KIÊN NHẪN</span><div>${renderHearts()}</div></div><div class="meters">${bar('Không khí bàn tiệc', state.atmosphere, '🥢', '#e49a52')}${bar('Bà nội cứu nguy', state.grandma, '🧡', '#d96763')}</div><div class="score-panel"><span class="hud-label">ĐIỂM SỐ</span><strong>${state.score.toLocaleString('vi-VN')}</strong><span class="combo ${state.combo > 1 ? 'combo-hot' : ''}">${state.combo > 1 ? `🔥 COMBO ×${state.combo}` : 'GIỮ NHỊP NÀO'}</span></div></section>
+    <section class="hud"><div class="heart-panel"><span class="hud-label">KIÊN NHẪN</span><div>${renderHearts()}</div></div><div class="meters">${bar('Không khí bàn tiệc', state.atmosphere, '🥢', '#e49a52')}${bar('Bà nội cứu nguy', state.grandma, '🧡', '#d96763')}<button type="button" class="grandma-skill ${state.grandma >= 100 && state.tier <= 4 ? 'skill-ready' : ''}" data-action="grandma" ${state.grandma < 100 || state.tier > 4 || state.grandmaOverlay || state.busy ? 'disabled' : ''}>${state.tier > 4 ? '🔒 Bị khóa từ tầng 5' : state.grandma >= 100 ? '👵 Bà nội cứu nguy · Dùng ngay' : '👵 Bà nội cứu nguy · Chưa sẵn sàng'}</button></div><div class="score-panel"><span class="hud-label">ĐIỂM SỐ</span><strong>${state.score.toLocaleString('vi-VN')}</strong><span class="combo ${state.combo > 1 ? 'combo-hot' : ''}">${state.combo > 1 ? `🔥 COMBO ×${state.combo}` : 'GIỮ NHỊP NÀO'}</span></div></section>
     <section class="dinner-scene"><div class="scene-lights"></div><div class="scene-window"><span>✦</span><span>☾</span><span>✦</span></div><div class="scene-guests">${relativeCards()}</div>
       ${state.sceneText ? `<div class="scene-reaction">${esc(state.sceneText)}</div>` : ''}
       <div class="tabletop"><div class="table-dishes"><span class="dish dish-left">🥬</span><span class="dish dish-main">🍲</span><span class="dish dish-right">🥟</span></div><div class="player-seat"><div class="player-status ${state.secondsLeft < 1 ? 'sweaty' : ''}">${avatarSvg(state.profile.look, 126)}<span class="sweat ${state.secondsLeft < 1 ? 'visible' : ''}">💦</span></div><div class="seat-name">${esc(player)}</div></div><div class="table-front"></div></div>
@@ -331,8 +331,8 @@ function updateStats(level, move) {
     haptic();
   }
 }
-async function pauseForGrandma() {
-  if (state.grandma < 100 || state.grandmaOverlay) return;
+async function activateGrandma() {
+  if (state.grandma < 100 || state.grandmaOverlay || state.busy || state.screen !== 'play' || state.tier > 4) return;
   clearInterval(state.timer);
   state.grandma = 0;
   state.grandmaOverlay = true;
@@ -343,7 +343,7 @@ async function pauseForGrandma() {
   if (state.screen === 'play') { renderGame(); startTimer(); }
 }
 async function resolveStep(option) {
-  if (state.busy || state.screen !== 'play') return;
+  if (state.busy || state.grandmaOverlay || state.screen !== 'play') return;
   state.busy = true;
   clearInterval(state.timer);
   const timedOut = !option;
@@ -365,7 +365,6 @@ async function resolveStep(option) {
     return;
   }
   renderGame();
-  if (state.grandma >= 100) await pauseForGrandma();
   if (state.screen !== 'play') return;
   state.chainIndex += 1;
   if (state.chainIndex < state.chain.length) {
@@ -522,6 +521,7 @@ root.addEventListener('click', event => {
   else if (action === 'sound') { state.audioOn = !state.audioOn; localStorage.setItem('songsot-audio', state.audioOn ? 'on' : 'off'); if (state.audioOn) warmUpAudio(); render(); }
   else if (action === 'home') { if (state.screen === 'play' && state.totalAnswered > 0) { toastMessage('Mình cứ chơi hết ván rồi nghỉ nhé!'); return; } showCreator(); }
   else if (action === 'answer') resolveStep(state.current?.options?.[Number(index)]);
+  else if (action === 'grandma') activateGrandma();
   else if (action === 'next-tier') goNextTier();
   else if (action === 'replay') beginGame(true);
   else if (action === 'revive') offerRevive();
